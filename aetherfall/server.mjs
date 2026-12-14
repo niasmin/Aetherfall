@@ -268,12 +268,19 @@ async function shutdown() {
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
-http.listen(Number(process.env.PORT ?? 3000), '0.0.0.0', () => {
+http.listen(Number(process.env.PORT ?? 3000), process.env.AF_LOCAL_ONLY === '1' ? '127.0.0.1' : '0.0.0.0', () => {
   const port = http.address().port;
   console.log('Aetherfall listening on ' + port);
   console.log('Open http://localhost:' + port);
+  if (process.env.AF_LOCAL_ONLY === '1') return;
   for (const adapter of Object.values(networkInterfaces()).flat()) {
     if (adapter.family === 'IPv4' && !adapter.internal)
       console.log('LAN  http://' + adapter.address + ':' + port);
   }
 });
+
+// The optional desktop launcher owns a private loopback-only child process.
+if(process.env.AF_LOCAL_ONLY==='1' && process.env.AF_LAUNCHER==='1'){
+  process.stdin.resume()
+  process.stdin.once('end',shutdown)
+}

@@ -1,0 +1,11 @@
+.vs/
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Content/Aether/
+*.sln
+*.suo
+*.xcodeproj
+__pycache__/

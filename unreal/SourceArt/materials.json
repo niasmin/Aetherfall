@@ -1,0 +1,134 @@
+[
+  {
+    "id": 0,
+    "base": "aerial_grass_rockDiffuse.jpg",
+    "normal": "aerial_grass_rocknor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 1,
+    "base": "grassy_cobblestoneDiffuse.jpg",
+    "normal": "grassy_cobblestonenor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 2,
+    "base": "castle_brick_02_redDiffuse.jpg",
+    "normal": "castle_brick_02_rednor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 3,
+    "base": "medieval_blocks_06Diffuse.jpg",
+    "normal": "medieval_blocks_06nor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 4,
+    "base": "roof_slates_02Diffuse.jpg",
+    "normal": "roof_slates_02nor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 5,
+    "base": "",
+    "normal": "",
+    "masked": false
+  },
+  {
+    "id": 6,
+    "base": "brocade.jpg",
+    "normal": "",
+    "masked": false
+  },
+  {
+    "id": 7,
+    "base": "rock_face_03Diffuse.jpg",
+    "normal": "rock_face_03nor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 8,
+    "base": "mossy_rockDiffuse.jpg",
+    "normal": "mossy_rocknor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 9,
+    "base": "pine_barkDiffuse.jpg",
+    "normal": "pine_barknor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 10,
+    "base": "spruce.png",
+    "normal": "",
+    "masked": true
+  },
+  {
+    "id": 11,
+    "base": "ivy.png",
+    "normal": "",
+    "masked": true
+  },
+  {
+    "id": 12,
+    "base": "fern.png",
+    "normal": "",
+    "masked": true
+  },
+  {
+    "id": 13,
+    "base": "daisy.png",
+    "normal": "",
+    "masked": true
+  },
+  {
+    "id": 14,
+    "base": "lupine.png",
+    "normal": "",
+    "masked": true
+  },
+  {
+    "id": 15,
+    "base": "rocky_terrain_02Diffuse.jpg",
+    "normal": "rocky_terrain_02nor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 16,
+    "base": "face0.jpg",
+    "normal": "",
+    "masked": false
+  },
+  {
+    "id": 17,
+    "base": "brown_leatherDiffuse.jpg",
+    "normal": "brown_leathernor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 18,
+    "base": "",
+    "normal": "medieval_blocks_06nor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 19,
+    "base": "brocade.jpg",
+    "normal": "quatrefoil_jacquard_fabricnor_gl.jpg",
+    "masked": false
+  },
+  {
+    "id": 20,
+    "base": "face1.jpg",
+    "normal": "",
+    "masked": false
+  },
+  {
+    "id": 21,
+    "base": "face2.jpg",
+    "normal": "",
+    "masked": false
+  }
+]

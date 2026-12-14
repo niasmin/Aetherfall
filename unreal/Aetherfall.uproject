@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Category": "Games",
+  "Description": "Aetherfall native UE5 client for the V15 simulation",
+  "Modules": [{"Name":"Aetherfall","Type":"Runtime","LoadingPhase":"Default"}],
+  "Plugins": [
+    {"Name":"ProceduralMeshComponent","Enabled":true},
+    {"Name":"PythonScriptPlugin","Enabled":true,"TargetAllowList":["Editor"]},
+    {"Name":"EditorScriptingUtilities","Enabled":true,"TargetAllowList":["Editor"]}
+  ]
+}
