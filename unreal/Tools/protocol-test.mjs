@@ -49,7 +49,14 @@ try{
    let snapshot=await state({type:'cast',target:target.id,slot:1})
    for(let i=0;i<70&&!snapshot.events.some(e=>e.id===id&&e.type==='cast');i++)snapshot=await state()
    assert.ok(snapshot.events.some(e=>e.id===id&&e.type==='cast'&&e.slot===1))
-   console.log('class',cls,'joined, shared state, moved, cast skill 1')
+   snapshot=await state({type:'autoPlay'})
+   for(let i=0;i<12&&!snapshot.me.autoPlay;i++)snapshot=await state()
+   assert.ok(snapshot.me.autoPlay)
+   assert.match(snapshot.me.autoTarget,/^e[01]-/)
+   snapshot=await state({type:'autoPing'},{type:'move',dx:0,dy:0})
+   for(let i=0;i<12&&snapshot.me.autoPlay;i++)snapshot=await state()
+   assert.equal(snapshot.me.autoPlay,'')
+   console.log('class',cls,'joined, shared state, moved, cast skill 1, enabled and interrupted Auto Play')
    if(!joined)joined={id,key}
    else await post('poll',{key,messages:[],close:true})
  }

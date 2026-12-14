@@ -33,9 +33,9 @@ private:
     UPROPERTY() TObjectPtr<AAFModel> Terrain;
     UPROPERTY() TMap<FString,TObjectPtr<AAFModel>> Units;
 
-    FString Server,Session,Guest,HeroId,Status,FocusId;
+    FString Server,Session,Guest,HeroId,Status,FocusId,HuntStatus;
     int32 Job=-1,Region=-1,Level=1,Online=0,Gold=0,Potions=0;
-    float HP=0,MP=0,XP=0,AttackTimer=0,PollTimer=0,MoveTimer=0;
+    float HP=0,MP=0,XP=0,AttackTimer=0,PollTimer=0,MoveTimer=0,HuntPing=0;
     float Orbit=0,Pitch=-13,Zoom=560;
     bool InFlight=false,WasMoving=false,Ready=false,Dead=false;
     FVector2D LastMove=FVector2D::ZeroVector;

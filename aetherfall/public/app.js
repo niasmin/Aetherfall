@@ -184,6 +184,7 @@ function openPanel(name,returning=false){
   $('#back').hidden=!backstack.length
   $('#panelNotice').hidden=true
   stopInput()
+  if(state)send('autoPlay',{stop:true})
   hideTip()
   panel=name
   const [icon,title]={...adventure.titles,
@@ -233,6 +234,7 @@ function openPanel(name,returning=false){
       ['กล้อง','ลากเพื่อหมุนกล้อง 360° • เลื่อนล้อเมาส์หรือกด + และ −'],
       ['ปลุกพลัง','โจมตีสะสมดาวจนเต็มแล้วกด X หรือแตะแถบดาว เพิ่มพลังโจมตีและลดคูลดาวน์ 30 วินาที'],
       ['โจมตี','แตะศัตรูเพื่อโจมตีต่อเนื่อง หรือกด Space ค้าง'],
+      ['Auto Play','กด G หรือแตะ Auto Play เพื่อล่ามอนสเตอร์ทั่วไปใกล้จุดเริ่มใน 9 เขตล่า กดซ้ำ เดิน หรือใช้สกิลเองเพื่อหยุด'],
       ['ใช้สกิล','แตะไอคอนหรือกด 1 – 4 • ดูรายละเอียดที่ K'],
       ['ฟื้นพลัง','กด Q ใช้ยา • ซื้อเพิ่มในกระเป๋า B'],
       ['ภารกิจ','แตะแถบภารกิจหรือกด J เพื่อไปหาเป้าหมายและรับรางวัล'],
@@ -256,7 +258,7 @@ function openPanel(name,returning=false){
 const canvas=$('#world'),hud=$('#hud')
 let raf,joinTimeout,auto=false,held=false,attackTime=0,vectorTime=0,unread=false,chatHistory=[],lastPanelKey
 const keys=new Set()
-let joy=null
+let joy=null,huntPing=0
 function zoom(step){
  settings.zoom=Math.min(1.6,Math.max(.8,(settings.zoom||1)+step))
  if(world)world.zoomFactor=settings.zoom
@@ -339,6 +341,13 @@ function receive(msg){
     audio.play('death');stopInput();closePanel();target=null
   }
   if(target&&!foes().some(m=>m.id===target)){target=null;auto=false}
+  if(me.autoPlay){
+    target=me.autoTarget||null
+    if(!panel&&!document.hidden&&performance.now()>=huntPing){
+      send('autoPing')
+      huntPing=performance.now()+1000
+    }
+  }else if(previous?.autoPlay&&target===previous.autoTarget)target=null
   if(previous&&me.potions<previous.potions)audio.play('potion')
   if(previous&&me.bag.length>previous.bag.length){
     unread=panel!=='bag'
@@ -390,11 +399,21 @@ function move(){
   const vector=joy||{dx:directional(['KeyA','ArrowLeft'],['KeyD','ArrowRight']),dy:directional(['KeyW','ArrowUp'],['KeyS','ArrowDown'])}
   send('move',world?.relative?world.relative(vector):vector)
 }
+function toggleHunt(){
+  if(!state||state.me.dead||panel)return
+  if(state.me.zone>=9)return notify('เปิด Auto Play ได้ในเขตล่าทั้ง 9 แห่ง')
+  stopInput()
+  target=null
+  send('autoPlay')
+}
 function stopInput(){
   auto=held=false
   if(joy||keys.size){joy=null;keys.clear();move()}
 }
-window.addEventListener('blur',stopInput)
+window.addEventListener('blur',()=>{
+  stopInput()
+  if(state)send('autoPlay',{stop:true})
+})
 const dirKeys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyW','KeyS','KeyD']
 const shortcuts={Tab:'menu',KeyT:'tree',KeyF:'forge',KeyP:'pets',KeyO:'souls',KeyB:'bag',KeyK:'skills',KeyJ:'quest',KeyM:'map',KeyH:'help',Enter:'chat'}
 window.addEventListener('keydown',e=>{
@@ -412,6 +431,7 @@ window.addEventListener('keydown',e=>{
   if(dirKeys.includes(k)){keys.add(k);move()}
   else if(k==='Space'){held=true;attack(0)}
   else if(/^Digit[1-4]$/.test(k))attack(+k.slice(-1))
+  else if(k==='KeyG')toggleHunt()
   else if(k==='KeyQ')attack(6)
   else if(k==='ShiftLeft'||k==='ShiftRight')send('book',{a:'roll'})
   else if(k==='KeyR')send('book',{a:'ultimate'})
@@ -482,6 +502,8 @@ function buildHUD(){
   controls({hud,move:(dx,dy)=>{if(!joy||joy.dx!==dx||joy.dy!==dy){joy={dx,dy};move()}},release:()=>{joy=null;move()},zoom,awaken:()=>send('awaken')})
   $('#lens').insertAdjacentHTML('afterbegin','<button id="roll10" title="Shift">หลบ</button><button id="ult10" title="R">ท่าไม้ตาย</button>')
   for(const [id,a] of [['roll10','roll'],['ult10','ultimate']])$('#'+id).onclick=()=>send('book',{a})
+  $('#lens').insertAdjacentHTML('beforeend','<button id="autoPlay" title="ล่าอัตโนมัติ (G)" aria-label="Auto Play" aria-pressed="false"><i></i>Auto Play <span></span></button>')
+  $('#autoPlay').onclick=toggleHunt
   $('#playerName').textContent=state.me.name
   $('#actions').classList.toggle('advanced',state.me.job>=0)
   $('#death button').hidden=state.me.zone===11
@@ -503,6 +525,10 @@ function bar(el,n,max,prefix=''){
 }
 function refreshHUD(){
   const me=state.me,q=quests[me.quest],ready=q&&me.progress>=q.count
+  const hunt=$('#autoPlay')
+  hunt.disabled=!!me.dead||me.zone>=9
+  hunt.setAttribute('aria-pressed',String(!!me.autoPlay))
+  setText(hunt.querySelector('span'),({wait:'ค้นหา',chase:'เข้าหา',fight:'ต่อสู้'})[me.autoPlay]||(hunt.disabled?'ปิด':'G'))
   const awaken=$('#awaken')
   awaken.style.setProperty('--fill',me.charge+'%')
   awaken.classList.toggle('ready',me.charge===100)

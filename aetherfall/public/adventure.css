@@ -78,3 +78,10 @@ dialog.tree,dialog.forge,dialog.menu{width:min(590px,94vw)}
 .decor0{left:9%;top:0}.decor1{bottom:16%;right:10%}.decor2{left:45%;bottom:10%}.cabin .decor3{bottom:1%;left:45%;transform:scale(4,.6);z-index:0}
 .card10{margin:3px;display:inline-grid;place-items:center;width:30%;min-height:128px;background:radial-gradient(#463363,#141734);border:1px solid #bc9d64;border-radius:9px;font-size:12px}
 .card10 img{width:86px;height:86px;object-fit:contain}
+
+#lens #autoPlay{position:absolute;right:0;top:calc(100% + 8px);width:auto;height:38px;white-space:nowrap;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;font-weight:600;box-shadow:0 3px 9px #0006}
+#autoPlay i{width:0;height:0;border:6px solid transparent;border-left:9px solid currentColor;border-right:none}
+#autoPlay span{font-size:12px;padding:1px 6px;border-radius:5px;background:#ffffff19}
+#lens #autoPlay[aria-pressed=true]{color:#a9ffda;background:linear-gradient(#13463e,#082822);border-color:#6eefbd}
+#autoPlay[aria-pressed=true] i{width:9px;height:11px;border:solid currentColor;border-width:0 3px}
+#lens #autoPlay:disabled{opacity:.58}

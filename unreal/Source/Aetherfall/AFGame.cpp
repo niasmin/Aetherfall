@@ -145,7 +145,7 @@ void AAFController::Disconnect()
         Body->SetBoolField(TEXT("close"),true);
         Post(Server+TEXT("/poll"),Body)->ProcessRequest();
     }
-    Session.Empty(); Outbox.Reset(); Ready=false;
+    Session.Empty(); Outbox.Reset(); Ready=false; HuntStatus.Empty(); HuntPing=0;
 }
 void AAFController::EndPlay(const EEndPlayReason::Type Reason)
 {
@@ -243,6 +243,8 @@ void AAFController::ApplyState(const FObj& State)
     Level=Num(Me,TEXT("lv")); Gold=Num(Me,TEXT("gold"));
     Potions=Num(Me,TEXT("potions")); Online=Num(State,TEXT("online"));
     Dead=Num(Me,TEXT("dead"))>0;
+    HuntStatus=TextOf(Me,TEXT("autoPlay"));
+    if(!HuntStatus.IsEmpty())FocusId=TextOf(Me,TEXT("autoTarget"));
     Cooldowns.Reset();
     for(const auto& CD:ArrayOf(Me,TEXT("cd")))Cooldowns.Add(CD->AsNumber());
     TSet<FString> Seen;
@@ -316,6 +318,16 @@ void AAFController::HandleInput(float Dt)
         MoveTimer=.23f;LastMove=Move;
     }
     WasMoving=Moving;
+    if(WasInputKeyJustPressed(EKeys::G) && !Moving && Region<9)
+        Order(TEXT("autoPlay"));
+    if(!HuntStatus.IsEmpty())
+    {
+        if(WasInputKeyJustPressed(EKeys::Tab))
+            Order(TEXT("autoPlay"))->SetBoolField(TEXT("stop"),true);
+        HuntPing-=Dt;
+        if(HuntPing<=0){Order(TEXT("autoPing"));HuntPing=1.f;}
+    }
+    else HuntPing=0;
     const AAFModel* Hero=Units.FindRef(HeroId).Get();
     if(!Hero)return;
     TArray<FString> Targets;
@@ -323,7 +335,7 @@ void AAFController::HandleInput(float Dt)
     Targets.Sort([&](const FString& A,const FString& B){
         return FVector::DistSquared(Units[A]->Goal,Hero->Goal)<FVector::DistSquared(Units[B]->Goal,Hero->Goal);
     });
-    if(Targets.IsEmpty())FocusId.Empty();
+    if(Targets.IsEmpty()||(!HuntStatus.IsEmpty()&&FocusId.IsEmpty()))FocusId.Empty();
     else if(!Targets.Contains(FocusId))FocusId=Targets[0];
     else if(WasInputKeyJustPressed(EKeys::Tab))FocusId=Targets[(Targets.IndexOfByKey(FocusId)+1)%Targets.Num()];
     AttackTimer-=Dt;
@@ -412,6 +424,17 @@ void AAFHud::DrawHUD()
     Bar(73,PC->MP,FLinearColor(.046f,.34f,.91f));
     Bar(88,PC->XP,Gold);
     Label(FString::Printf(TEXT("%d gold     %d potions     %d online"),PC->Gold,PC->Potions,PC->Online),35,106,1.05f,White);
+    if(!PC->Dead)
+    {
+        const bool Active=!PC->HuntStatus.IsEmpty();
+        const TCHAR* Mode=PC->Region>=9?TEXT("Field only"):
+            !Active?TEXT("Off"):PC->HuntStatus==TEXT("chase")?TEXT("Approaching"):
+            PC->HuntStatus==TEXT("fight")?TEXT("Fighting"):TEXT("Searching");
+        const FLinearColor Accent=Active?FLinearColor(.33f,1.f,.72f):Gold;
+        DrawRect(Ink,22,141,305,34);
+        DrawRect(Accent,22,141,3,34);
+        Label(FString::Printf(TEXT("[G]  Auto Play   |   %s"),Mode),35,149,1.12f,Accent);
+    }
     const float X=W*.5f-191;
     DrawRect(Ink,X-12,H-90,406,74);
     for(int32 I=0;I<6;I++)

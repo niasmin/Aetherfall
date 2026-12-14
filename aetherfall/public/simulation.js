@@ -103,6 +103,7 @@ export function createSimulation({ send, saveFile, readSave, writeSave, randomUU
     const { atk, def, cd, potionCd } = p;
     const room = instances.get(p.instance);
     return { ...persistent(p), ...actor(p,p), atk, def, next:nextXP(p.lv), cd:cd.map(round),
+      autoPlay:p.hunt?.status || '', autoTarget:p.hunt?.target?.id || '',
       social:social?.snapshot(p,ctx) || null,
       realm:p.realm,roll:p.roll,ultimate:p.ultimate,worlds:realms[p.realm].flatMap((list,z)=>list.some(m=>m.kind===29&&m.hp>0)?[z]:[]),
       dungeon:p.zone === 10 ? {mode:room.mode,floor:room.floor,wave:room.wave,total:room.waves?.length,id:room.id, size:room.size, lv:room.lv, cleared:room.cleared, left:room.left} : null,
@@ -140,6 +141,7 @@ export function createSimulation({ send, saveFile, readSave, writeSave, randomUU
     p.gather = null;
   }
   function spawn(p) {
+    p.hunt = null;
     stopMoving(p);
     resetStars(p);
     Object.assign(p, CENTER, { dead:0, frozen:0, burn:null, hp:p.maxHp, mp:p.maxMp, shield:2, combat:-Infinity });
@@ -363,6 +365,7 @@ export function createSimulation({ send, saveFile, readSave, writeSave, randomUU
     hitEvent(p, damage, special);
     if (p.hp === 0) {
       p.dead = 6;
+      p.hunt = null;
       stopMoving(p);
       for (const mob of monsters(p)) mob.attackers.delete(p.id);
     }
@@ -480,7 +483,58 @@ export function createSimulation({ send, saveFile, readSave, writeSave, randomUU
     addStar(p, slot);
   }
 
+  // Auto Play is temporary, per character, and only active in open PvE fields.
+  // Use the same skill catalogue, cooldowns, movement speed and damage as manual play.
+  function huntStep(p, speed) {
+    const hunt = p.hunt;
+    // Use world ticks: a slow offline renderer can stall the simulation itself.
+    hunt.ttl = timer(hunt.ttl);
+    if (hunt.zone !== p.zone || hunt.realm !== p.realm || !hunt.ttl) {
+      p.hunt = null;
+      return;
+    }
+    hunt.delay = timer(hunt.delay);
+    const eligible = m => live(m) && !m.boss && m.kind < 27 && !m.returning && dist(hunt,m) <= 600;
+    if (!hunt.target || !eligible(hunt.target)) {
+      hunt.target = monsters(p).filter(eligible).sort(closest(p))[0];
+    }
+    const target = hunt.target;
+    hunt.status = target ? 'fight' : 'wait';
+    if (!target || hunt.delay) return;
+    const d = dist(p,target);
+    // Reserve support for injuries. Avoid the ranger's backward hop outside the camp.
+    const support = p.hp <= p.maxHp * .6 && (p.cls === 2 ||
+      (p.cls === 0 ? d <= 225 : d <= 155 && dist(hunt,p) <= 445));
+    const slots = support ? [3,5,4,2,1,0] : [5,4,2,1,0];
+    for (const slot of slots) {
+      if (p.cd[slot] || (slot === 5 && p.job === 8 && !support)) continue;
+      const skill = progressSkill(p,slot);
+      if (!skill || p.lv < skill.lv || p.mp < skill.mp) continue;
+      if (d > skill.range && !(slot === 3 && p.cls === 2)) continue;
+      cast(p,slot,target.id);
+      hunt.delay = .2;
+      return;
+    }
+    if (d > classes[p.cls].skills[0].range) {
+      hunt.status = 'chase';
+      face(p,target.x);
+      towards(p,target,speed);
+    }
+  }
+
   function order(p, msg) {
+    if (msg.type === 'autoPing') {
+      if (p.hunt) p.hunt.ttl = 4;
+      return;
+    }
+    if (msg.type === 'autoPlay') {
+      if (p.hunt || msg.stop === true) { p.hunt = null; return; }
+      if (p.dead || p.zone >= 9 || p.instance) return;
+      stopMoving(p);
+      p.hunt = {x:p.x, y:p.y, zone:p.zone, realm:p.realm, status:'wait', delay:0, ttl:4};
+      return;
+    }
+    if (p.hunt && msg.type !== 'chat') p.hunt = null;
     if(social?.order(p,msg,ctx))return; if(p.zone===11&&p.dead)return; if(!p.dead&&extra(p,msg))return
     if (msg.type === 'chat') {
       const text = clean(msg.text, 120);
@@ -579,6 +633,7 @@ export function createSimulation({ send, saveFile, readSave, writeSave, randomUU
     p.mp = Math.min(p.maxMp, p.mp + tickSeconds * 5);
     if (!lately(p.combat, 5)) p.hp = Math.min(p.maxHp, p.hp + Math.ceil(.04 * p.maxHp) * tickSeconds);
     const speed = [225,255,232][p.cls] * tickSeconds * (p.prog.star.mount&&p.zone!==11?1.35:1);
+    if (p.hunt) return huntStep(p,speed);
     if(p.vector&&p.zone<9&&!p.travelCd&&!lately(p.combat,3)){
       const side=p.x>=1845&&p.vector.x>0?1:p.x<=255&&p.vector.x<0?-1:0
       const z=p.zone+side
