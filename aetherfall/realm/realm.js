@@ -1,9 +1,11 @@
+import {castColor,spell} from './magic.js'
+import {Lens} from './lens.js'
+import {selectQuality,presets,FrameBudget} from './quality.js'
 import * as T from 'three'
 import {humanoid,beast,part,release,group,mat,vec,sin,cos,PI} from './models.js'
 import {landscape,texture,X,Z,height} from './landscape.js'
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x))
-const toWorld=d=>vec(X(d.x),height(X(d.x),Z(d.y)),Z(d.y))
-const heroTint=[0xff9f3d,0x50ffb4,0x88aaff]
+const toWorld=(d,river)=>vec(X(d.x),height(X(d.x),Z(d.y),river),Z(d.y))
 function circle(parent,color){
  const geometry=new T.RingGeometry(.937,1,64),material=new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,opacity:.86})
  geometry.userData.local=material.userData.local=true
@@ -19,16 +21,21 @@ export class Realm{
    const gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
    const quality=new URLSearchParams(location.search).get('quality')||localStorage.getItem('af.graphics')
    const software=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-   const lite=this.lite=quality==='low'||(quality!=='high'&&(software||navigator.hardwareConcurrency<=4))
+   const mode=selectQuality(quality,software,navigator.hardwareConcurrency,navigator.deviceMemory)
+   const profile=this.profile=presets[mode]
+   const lite=this.lite=mode==='low'
+   this.budget=new FrameBudget()
+   this.sky=mode==='ultra'?'dawn':'alps_fieldtonemapped'
+   if(profile.detail>=2&&r.extensions.has('EXT_color_buffer_float'))this.lens=new Lens(r,profile.detail)
    r.shadowMap.enabled=true;r.shadowMap.type=lite?T.BasicShadowMap:T.PCFShadowMap
    r.shadowMap.autoUpdate=!lite
    r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.13
-   this.camera=new T.PerspectiveCamera(53,1,.09,175)
+   this.camera=new T.PerspectiveCamera(51,1,.09,175)
    const sky=texture('alps_fieldtonemapped')
    sky.mapping=T.EquirectangularReflectionMapping;s.background=sky;s.environment=lite?null:sky;s.environmentIntensity=.65
    s.fog=new T.FogExp2(0xb5c9d0,.023)
    this.sun=new T.DirectionalLight(0xffdfad,3.3)
-   this.sun.castShadow=true;this.sun.shadow.mapSize.set(lite?640:2048,lite?640:2048)
+   this.sun.castShadow=true;this.sun.shadow.mapSize.set(profile.shadow,profile.shadow)
    Object.assign(this.sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:.2,far:78})
    this.sun.shadow.normalBias=.024;this.sun.shadow.bias=-.00025
    this.fill=new T.HemisphereLight(0xd0e4ff,0x927863,1.43)
@@ -45,7 +52,7 @@ export class Realm{
    canvas.after(this.overlay)
    this.ray=new T.Raycaster();this.pointer=vec()
    this.target=circle(s,0xffb35b);this.ping=circle(s,0x87dfff)
-   this.effects=[];this.tags=[]
+   this.effects=[];this.tags=[];this.cinematic=!matchMedia("(prefers-reduced-motion: reduce)").matches
    const drops=new Float32Array(540*3)
    for(let i=0;i<drops.length;i++)drops[i]=Math.random()*23-11.5
    const geo=new T.BufferGeometry()
@@ -69,20 +76,21 @@ export class Realm{
    return {x:1050+hit.point.x/.035,y:700+hit.point.z/.035}
  }
  marker(x,y){
-   this.ping.position.copy(toWorld({x,y}));this.ping.position.y+=.095;this.ping.end=performance.now()+930
+   this.ping.position.copy(toWorld({x,y},this.land.river));this.ping.position.y+=.095;this.ping.end=performance.now()+930
  }
  update(state,id){
    const me=state.me
    this.id=id;this.state=state
    if(this.zone!==me.zone){
-     this.scene.background=texture([7,10,11].includes(me.zone)?'kloppenheim_06_pureskytonemapped':'alps_fieldtonemapped')
+     this.scene.background=texture([7,10,11].includes(me.zone)?'kloppenheim_06_pureskytonemapped':this.sky)
      this.scene.background.mapping=T.EquirectangularReflectionMapping
      if(this.land)release(this.land.root)
-     for(const fx of this.effects)release(fx.ring)
+     for(const fx of this.effects){release(fx.ring);fx.magic.dispose()}
      for(const u of this.units.values())release(u.root)
-     this.units.clear();this.zone=me.zone;this.land=landscape(this.scene,me.zone,this.lite)
-     this.effects=[];this.ping.end=0
+     this.units.clear();this.zone=me.zone;this.land=landscape(this.scene,me.zone,this.lite,this.profile.range)
+     this.effects=[];this.ping.end=0;this.pulse=null
    }
+   const at=d=>toWorld(d,this.land.river)
    const residents=me.zone===9?this.npcs.map(([npc,name,x,y],i)=>({id:'npc'+i,npc,name,x,y,cls:i%3,look:{sex:i%2}})):[]
    const items=[...state.players,...state.enemies,...residents,...state.nodes.map(n=>({...n,node:n.id,name:({wood:'ไม้',ore:'แร่เงิน',herb:'สมุนไพร'})[n.type]}))]
    if(me.pet>=0)items.push({id:'pet',kind:me.pet,x:me.x+38,y:me.y+27,companion:true})
@@ -114,11 +122,11 @@ export class Realm{
            animate=(dt,t,v,a,w)=>{gait(dt,t,v,0,w);rider(dt,t,0,a,w)}
          }
        }
-       root.position.copy(toWorld(d))
+       root.position.copy(at(d))
        u={root,model,style,animate,goal:root.position.clone(),angle:0,attack:-2000,speed:0}
        this.units.set(d.id,u)
      }
-     u.d=d;u.goal.copy(toWorld(d))
+     u.d=d;u.goal.copy(at(d))
      if(u.goal.distanceTo(u.root.position)>8)u.root.position.copy(u.goal)
      if(d.cast){
        if(!u.warning)u.warning=circle(u.root,0xff3c22)
@@ -131,26 +139,30 @@ export class Realm{
        u.attack=performance.now();u.angle=Math.atan2(e.x-e.tx,e.y-e.ty)
      }
      if(['cast','hit','stars','level'].includes(e.type)&&Number.isFinite(e.x)){
-       const color=e.type==='hit'?e.value<0?0x6df693:0xffb877:heroTint[u?.d.cls]||0xff6931
-       const ring=circle(this.scene,color)
-       if(e.type==='cast'&&Number.isFinite(e.tx)&&Math.hypot(e.x-e.tx,e.y-e.ty)>120){
-         const bolt=part(ring,'g',mat(color,.1,.34,2),0,0,0,.14,.14,.14)
-         bolt.castShadow=false;ring.bolt=bolt
+       const color=castColor(u?.d,e),ring=circle(this.scene,color)
+       const source=at(e),destination=Number.isFinite(e.tx)&&Number.isFinite(e.ty)?at({x:e.tx,y:e.ty}):source
+       const magic=spell(this.scene,source,destination,u?.d,e,this.profile)
+       ring.position.copy(source);ring.position.y+=.14
+       const start=performance.now()
+       this.effects.push({e,ring,magic,start})
+       if(e.type==='cast'&&e.slot>0&&e.id===this.id)this.pulse={start,amount:e.slot===4?1:.46}
+       if(this.effects.length>(this.lite?14:38)){
+         const expired=this.effects.shift();expired.magic.dispose();release(expired.ring)
        }
-       ring.position.copy(toWorld(e));ring.position.y+=.14
-       this.effects.push({e,ring,start:performance.now()})
      }
    }
  }
  draw(time,target){
    const hero=this.units.get(this.id)
    if(!hero)return
+   const at=d=>toWorld(d,this.land.river)
+   const resize=this.budget.sample(time-this.last)
    const t=time/1000,dt=clamp((time-(this.last||time-16))*.001,.001,.06)
    this.last=time;this.land.clock.value=t
    const r=this.renderer,w=innerWidth,h=innerHeight,camera=this.camera,s=this.scene
-   if(w!==this.overlay.width||h!==this.overlay.height){
+   if(resize||w!==this.overlay.width||h!==this.overlay.height){
      this.overlay.width=w;this.overlay.height=h
-     r.setPixelRatio(this.lite?Math.min(.92,752/w):Math.min(devicePixelRatio,1.4,1440/w));r.setSize(w,h,false)
+     r.setPixelRatio(Math.min(devicePixelRatio,this.profile.ratio,this.profile.width/Math.max(w,h))*this.budget.scale);r.setSize(w,h,false)
      camera.aspect=w/h;camera.updateProjectionMatrix()
    }
    const ctx=this.overlay.getContext('2d')
@@ -174,29 +186,33 @@ export class Realm{
      u.animate(dt,t,u.speed,atk,wind)
      if(d.phase)u.model.scale.setScalar(1.21)
      if(d.cast){
-       const point=toWorld(d.cast);point.y+=.19
+       const point=at(d.cast);point.y+=.19
        u.warning.position.copy(root.worldToLocal(point));u.warning.scale.setScalar(d.cast.r*.035)
      }
    }
    const p=hero.root.position
+   this.land.stream(p.x,p.z)
    const enemy=this.units.get(target)
    if(enemy&&time-(this.lastTurn||-10000)>1800){
      const aim=Math.atan2(p.x-enemy.root.position.x,p.z-enemy.root.position.z)
      this.yaw+=Math.atan2(sin(aim-this.yaw),cos(aim-this.yaw))*(1-Math.exp(-dt*5))
    }
-   const distance=(w<h?7.6:5.5)/this.zoomFactor
+   const elapsed=this.pulse?Math.max(0,time-this.pulse.start)/640:1
+   const kick=this.cinematic&&elapsed<1?this.pulse.amount*sin(PI*elapsed)*(1-elapsed):0
+   const distance=(w<h?7.6:5.5)/this.zoomFactor*(1-kick*.12)
    camera.position.set(p.x+sin(this.yaw)*distance*cos(this.pitch),p.y+1.39+distance*sin(this.pitch),p.z+cos(this.yaw)*distance*cos(this.pitch))
    camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.54)
-   camera.lookAt(p.x,p.y+1.39,p.z);camera.updateMatrixWorld()
-   this.sun.target.position.copy(p);this.sun.position.set(p.x-17,p.y+14,p.z-9)
-   this.sun.intensity=4.24-night*3.04
-   this.sun.color.set(0xffe3b7).lerp(new T.Color(0x93b9ff),night)
+   camera.lookAt(p.x,p.y+1.39+kick*.175,p.z)
+   camera.rotateZ(.021*kick*sin(16*elapsed));camera.updateMatrixWorld()
+   this.sun.target.position.copy(p);this.sun.position.set(p.x-10,p.y+10,p.z-22)
+   this.sun.intensity=4.87-night*3.63
+   this.sun.color.set(0xffd29b).lerp(new T.Color(0x93b9ff),night)
    this.light.position.copy(p);this.light.position.y+=2.46;this.light.position.z+=1.5
    this.light.intensity=hero.d.awake?27:2.28+3.6*night
    s.backgroundIntensity=1.13-.64*night
    const haze=sky.kind==='mist'||sky.kind==='rain'
-   s.fog.density=[5,8,10].includes(this.zone)?.057:haze?.037:.022
-   s.fog.color.set(({2:0xdf8256,5:0x449bc1,8:0x8963bc,10:0x326070})[this.zone]||0xafc0cc).lerp(new T.Color(0x2b405c),night)
+   s.fog.density=[5,8,10].includes(this.zone)?.057:haze?.032:.014
+   s.fog.color.set(({2:0xdf8256,5:0x449bc1,8:0x8963bc,10:0x326070})[this.zone]||0xb2c7d5).lerp(new T.Color(0x2b405c),night)
    this.rain.position.copy(p)
    this.rain.visible=['rain','snow','sand','ash','bubbles'].includes(sky.kind)
    if(this.rain.visible){
@@ -229,7 +245,7 @@ export class Realm{
      const [x,y]=xy,active=target===d.id
      this.tags.push({x:center[0],y:center[1],radius:clamp(Math.abs(y-center[1]),22,80),result:{id:d.npc||d.node?null:d.id,x:d.x,y:d.y,npc:d.npc,node:d.node}})
      if(dist>18&&!active&&!d.boss&&!d.npc)continue
-     const name=d.name||this.enemies[d.kind]?.name
+     const name=d.name||this.enemies[d.kind]?.name||""
      ctx.font='600 '+(active?15:12)+'px "Noto Sans Thai"'
      ctx.fillStyle=d.npc||active?'#ffe08c':'#f9faf2'
      const label=(d.lv?'Lv.'+d.lv+'  ':'')+name
@@ -249,17 +265,11 @@ export class Realm{
      ctx.strokeText(label,x,y);ctx.fillText(label,x,y)
    }
    for(const fx of [...this.effects]){
-     const {ring,e}=fx,k=(time-fx.start)/760
-     if(k>1){release(ring);this.effects.splice(this.effects.indexOf(fx),1);continue}
+     const {ring,e}=fx,k=Math.max(0,(time-fx.start)/760)
+     if(k>1){fx.magic.dispose();release(ring);this.effects.splice(this.effects.indexOf(fx),1);continue}
      ring.scale.setScalar(.24+k*(e.type==='hit'?.82:e.slot?3:1.14))
-     ring.material.opacity=(1-k)*.8
-     if(ring.bolt){
-       const l=clamp(k*2.8,0,1)
-       ring.position.lerpVectors(toWorld(e),toWorld({x:e.tx,y:e.ty}),l)
-       ring.position.y+=1+.47*sin(l*PI)
-       ring.rotation.z=k*6
-       ring.bolt.visible=l<1
-     }
+     ring.material.opacity=(1-k)*(e.type==='hit'?.26:.68)
+     fx.magic.step(k)
      if(e.type==='hit'){
        const xy=point(ring.position,1.57+k)
        if(xy){ctx.font='bold 21px sans-serif';ctx.fillStyle=e.value<0?'#72ff95':'#ffe7b1';ctx.strokeText(Math.abs(e.value),...xy);ctx.fillText(Math.abs(e.value),...xy)}
@@ -268,11 +278,13 @@ export class Realm{
    if(this.lite){
      if(!this.shadowAt||time-this.shadowAt>400){r.shadowMap.needsUpdate=true;this.shadowAt=time}
    }
-   r.render(s,camera)
+   if(this.lens)this.lens.render(r,s,camera,this.sun,t,night,haze,this.land.river)
+   else r.render(s,camera)
  }
  dispose(){
+   this.lens?.dispose()
    this.overlay.remove()
-   this.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();o.material?.dispose()})
+   this.scene.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose();if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();o.material?.dispose()})
    this.shadowTexture.dispose();this.sun.shadow.dispose();this.renderer.dispose()
  }
 }

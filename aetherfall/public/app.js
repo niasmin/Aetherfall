@@ -201,14 +201,17 @@ function openPanel(name,returning=false){
      ${state?`<button class="sub" data-modal="help">${ico('circle-help')}วิธีเล่น</button><button class="gold" id="leave">${ico('log-out')}กลับไปเลือกอาชีพ</button>`:''}
      <small>บันทึกอัตโนมัติแยกตามอาชีพ • ${esc(account.username)||(isOffline?'ออฟไลน์':'ผู้เล่นทั่วไป')}</small></div>`
     const graphics=$('#graphics')
-    const modes=['auto','high','low']
+    const modes=['auto','low','medium','high','ultra']
+    const currentMode=()=>new URLSearchParams(location.search).get('quality')||localStorage.getItem('af.graphics')||'auto'
     function refreshMode(){
-      graphics.textContent='คุณภาพ 3D • '+({auto:'อัตโนมัติ',high:'สูง',low:'ประหยัดพลังงาน'})[localStorage.getItem('af.graphics')||'auto']
+      graphics.textContent='คุณภาพ 3D • '+({auto:'อัตโนมัติ',high:'สูง',medium:'กลาง',ultra:'Ultra',low:'ประหยัดพลังงาน'})[currentMode()]
     }
     refreshMode()
     graphics.onclick=()=>{
-      const prev=localStorage.getItem('af.graphics')||'auto'
-      localStorage.setItem('af.graphics',modes[(modes.indexOf(prev)+1)%3])
+      const prev=currentMode()
+      const url=new URL(location.href)
+      if(url.searchParams.has('quality')){url.searchParams.delete('quality');history.replaceState(null,'',url)}
+      localStorage.setItem('af.graphics',modes[(modes.indexOf(prev)+1)%modes.length])
       refreshMode()
       notify('ใช้เมื่อเข้าเล่นครั้งถัดไป')
     }

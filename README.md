@@ -1,6 +1,6 @@
 # Aetherfall • ตำนานดาราร่วง
 
-[เล่น Aetherfall 3D](https://niasmin.github.io/Aetherfall/aetherfall-3d/) · [เล่นรุ่น 2D](https://niasmin.github.io/Aetherfall/aetherfall/) · [คู่มือเกมและเซิร์ฟเวอร์](aetherfall/README.md) · [กราฟิกและการควบคุม 3D](aetherfall/THREE.md)
+[เล่น Aetherfall 3D V15](https://niasmin.github.io/Aetherfall/aetherfall-3d/) · [เปิดโหมด Ultra](https://niasmin.github.io/Aetherfall/aetherfall-3d/?quality=ultra) · [เล่นรุ่น 2D](https://niasmin.github.io/Aetherfall/aetherfall/) · [คู่มือเกมและเซิร์ฟเวอร์](aetherfall/README.md) · [กราฟิกและการควบคุม 3D](aetherfall/THREE.md)
 
 เกมบน GitHub Pages เป็นรุ่นเล่นคนเดียว เซฟเก็บในเบราว์เซอร์ ทั้งสองรุ่นใช้เซฟเดียวกันในโปรไฟล์เดียวกัน จึงควรเปิดตัวละครเดียวกันทีละแท็บ เซฟผู้เล่นบนเซิร์ฟเวอร์แยกจากเซฟในเบราว์เซอร์
 
